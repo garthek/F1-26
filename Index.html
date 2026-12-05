@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mundial F1 BajoneRo • Gestión de Campeonato</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Chakra Petch', 'sans-serif'],
+          },
+          colors: {
+            f1red: '#E10600',
+            f1dark: '#0B0D13',
+            f1card: '#131722',
+            f1border: '#23293A',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #0B0D13; color: #F1F5F9; }
+    .f1-stripe {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(225, 6, 0, 0.14),
+        rgba(225, 6, 0, 0.14) 10px,
+        transparent 10px,
+        transparent 20px
+      );
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0D13; }
+    ::-webkit-scrollbar-thumb { background: #2A3248; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #E10600; }
+    .tab-btn.active {
+      background-color: #E10600;
+      color: #FFFFFF;
+      border-color: #E10600;
+      box-shadow: 0 4px 16px rgba(225, 6, 0, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-f1red selection:text-white">
+
+  <header class="sticky top-0 z-40 bg-[#0B0D13]/95 backdrop-blur-md border-b border-f1border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-f1red flex items-center justify-center font-display font-bold italic text-xl tracking-tighter text-white shadow-lg shadow-f1red/30">
+          F1
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-bold text-lg sm:text-xl tracking-wide uppercase text-white leading-none">
+              Mundial F1 <span class="text-f1red">BajoneRo</span>
+            </h1>
+            <span id="syncBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="syncText">LIGA: F1-BAJONERO</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Temporada 2026 PC • Clasificaciones, IA OCR y Telemetría</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="lockStatusBtn" onclick="handleLockButtonClick()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20">
+          <span id="lockIcon">🔒</span>
+          <span id="lockLabel" class="hidden sm:inline">Modo Lectura</span>
+        </button>
+        <button onclick="openShareModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#181E2E] hover:bg-[#222A40] text-slate-200 border border-f1border transition flex items-center gap-1.5">
+          <span>🔗</span>
+          <span class="hidden sm:inline">Compartir Liga</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 border-t border-f1border/60 flex items-center gap-2 overflow-x-auto">
+      <button onclick="switchTab('standings')" id="tab-standings" class="tab-btn active px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-f1border bg-f1card text-slate-300 hover:text-white transition whitespace-nowrap flex items-center gap-2">
+        <span>🏆</span> Clasificación
+      </button>
+      <button onclick="switchTab('upload')" id="tab-upload" class="tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-f1border bg-f1card text-slate-300 hover:text-white transition whitespace-nowrap flex items-center gap-2">
+        <span>📸</span> Subir GP (IA) <span id="tabLockMini" class="text-[11px] opacity-80">🔒</span>
+      </button>
+      <button onclick="switchTab('charts')" id="tab-charts" class="tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-f1border bg-f1card text-slate-300 hover:text-white transition whitespace-nowrap flex items-center gap-2">
+        <span>📈</span> Gráficas
+      </button>
+      <button onclick="switchTab('league')" id="tab-league" class="tab-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-f1border bg-f1card text-slate-300 hover:text-white transition whitespace-nowrap flex items-center gap-2">
+        <span>🏎️</span> Parrilla y Liga
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-[#181E2E] border border-f1border text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium">
+      <span id="toastIcon">✅</span>
+      <span id="toastMsg">Operación completada</span>
+    </div>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <section id="view-standings" class="space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-f1card border border-f1border rounded-xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Líder Pilotos</div>
+          <div id="kpiLeaderDriver" class="font-display font-bold text-lg sm:text-xl text-white mt-1 truncate">—</div>
+          <div id="kpiLeaderDriverPts" class="text-xs text-f1red font-semibold mt-0.5">0 pts</div>
+        </div>
+        <div class="bg-f1card border border-f1border rounded-xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Líder Constructores</div>
+          <div id="kpiLeaderTeam" class="font-display font-bold text-lg sm:text-xl text-white mt-1 truncate">—</div>
+          <div id="kpiLeaderTeamPts" class="text-xs text-emerald-400 font-semibold mt-0.5">0 pts</div>
+        </div>
+        <div class="bg-f1card border border-f1border rounded-xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Carreras Disputadas</div>
+          <div id="kpiRacesCount" class="font-display font-bold text-lg sm:text-xl text-white mt-1">0 / 24</div>
+          <div id="kpiNextRace" class="text-xs text-slate-400 mt-0.5 truncate">Siguiente: Australia</div>
+        </div>
+        <div class="bg-f1card border border-f1border rounded-xl p-4">
+          <div class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Diferencia 1º - 2º</div>
+          <div id="kpiGap" class="font-display font-bold text-lg sm:text-xl text-white mt-1">0 pts</div>
+          <div id="kpiSecondDriver" class="text-xs text-slate-400 mt-0.5 truncate">Sin puntos aún</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-f1card border border-f1border rounded-xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-f1border flex items-center justify-between f1-stripe">
+            <h2 class="font-display font-bold text-base sm:text-lg uppercase tracking-wide text-white">Mundial de Pilotos 2026</h2>
+            <span class="text-xs text-slate-400">Puntos oficiales FIA</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-f1border text-[11px] uppercase tracking-wider text-slate-400 bg-[#0F131D]">
+                  <th class="py-3 px-4 w-12">Pos</th>
+                  <th class="py-3 px-4">Piloto</th>
+                  <th class="py-3 px-4 hidden sm:table-cell">Escudería</th>
+                  <th class="py-3 px-3 text-center">Vic</th>
+                  <th class="py-3 px-3 text-center">Pod</th>
+                  <th class="py-3 px-3 text-right hidden sm:table-cell">Dif</th>
+                  <th class="py-3 px-4 text-right font-bold text-white">Pts</th>
+                </tr>
+              </thead>
+              <tbody id="driversStandingsBody" class="divide-y divide-f1border/60 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-f1card border border-f1border rounded-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-f1border flex items-center justify-between">
+              <h2 class="font-display font-bold text-base sm:text-lg uppercase tracking-wide text-white">Constructores</h2>
+              <span class="text-xs text-slate-400">11 Equipos 2026</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-f1border text-[11px] uppercase tracking-wider text-slate-400 bg-[#0F131D]">
+                    <th class="py-2.5 px-4 w-10">Pos</th>
+                    <th class="py-2.5 px-4">Escudería</th>
+                    <th class="py-2.5 px-3 text-center">Vic</th>
+                    <th class="py-2.5 px-4 text-right font-bold text-white">Pts</th>
+                  </tr>
+                </thead>
+                <tbody id="constructorsStandingsBody" class="divide-y divide-f1border/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-f1card border border-f1border rounded-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-f1border flex items-center justify-between">
+              <h2 class="font-display font-bold text-base uppercase tracking-wide text-white">Grandes Premios Disputados</h2>
+              <span id="historyBadge" class="text-xs px-2 py-0.5 rounded bg-[#1D2436] text-slate-300">0 GPs</span>
+            </div>
+            <div id="completedRacesList" class="p-4 space-y-2.5 max-h-80 overflow-y-auto">
+              <p class="text-xs text-slate-400 text-center py-6">Aún no hay resultados registrados. Ve a <strong>Subir GP (IA)</strong> para añadir la primera carrera.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-upload" class="hidden space-y-6">
+      <div id="passwordGateCard" class="max-w-md mx-auto bg-f1card border border-f1border rounded-2xl p-6 sm:p-8 text-center shadow-2xl my-6">
+        <div class="w-14 h-14 rounded-2xl bg-f1red/15 border border-f1red/30 text-f1red flex items-center justify-center text-2xl mx-auto mb-4">
+          🔐
+        </div>
+        <h2 class="font-display font-bold text-xl uppercase tracking-wide text-white">Acceso Protegido de Dirección</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-2">
+          Introduce la clave del campeonato <strong>Mundial F1 BajoneRo</strong> para subir capturas de resultados o editar clasificaciones.
+        </p>
+        <form onsubmit="submitPassword(event)" class="mt-5 space-y-3">
+          <input type="password" id="adminPasswordInput" placeholder="Introduce la contraseña..." class="w-full bg-[#0B0D13] border border-f1border focus:border-f1red rounded-xl px-4 py-3 text-sm text-white outline-none text-center tracking-wider" required />
+          <p id="passwordErrorMsg" class="hidden text-xs text-red-400 font-medium">❌ Contraseña incorrecta. Inténtalo de nuevo.</p>
+          <button type="submit" class="w-full bg-f1red hover:bg-red-700 text-white font-display font-bold uppercase tracking-wider py-3 rounded-xl text-sm transition shadow-lg shadow-f1red/25">
+            Desbloquear Subida de GP
+          </button>
+        </form>
+      </div>
+
+      <div id="uploadWorkspace" class="hidden space-y-6">
+        <div class="bg-f1card border border-f1border rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex-1">
+            <label class="block text-xs uppercase tracking-wider font-semibold text-slate-400 mb-1.5">Selecciona el Gran Premio (Calendario 2026)</label>
+            <select id="gpSelector" onchange="onGpChange()" class="w-full md:max-w-md bg-[#0B0D13] border border-f1border focus:border-f1red rounded-xl px-4 py-2.5 text-sm font-medium text-white outline-none">
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div id="sprintIndicator" class="px-3.5 py-2 rounded-xl text-xs font-semibold border"></div>
+            <button onclick="openApiKeyModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#181E2E] hover:bg-[#232B42] text-slate-200 border border-f1border transition flex items-center gap-1.5">
+              <span>🔑</span> Configurar API Key IA
+            </button>
+          </div>
+        </div>
+
+        <div id="sessionsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+        <div class="bg-f1card border border-f1border rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="text-xs sm:text-sm text-slate-300">
+            <span class="text-emerald-400 font-semibold">✔ Revisa las posiciones antes de guardar:</span> Puedes mover o cambiar cualquier piloto manualmente si la captura tenía algún corte.
+          </div>
+          <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+            <button onclick="clearCurrentGpDraft()" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#181E2E] hover:bg-[#232B42] text-slate-300 border border-f1border transition">
+              Limpiar Sesiones
+            </button>
+            <button onclick="saveGrandPrixResults()" class="px-6 py-2.5 rounded-xl text-sm font-display font-bold uppercase tracking-wider bg-f1red hover:bg-red-700 text-white transition shadow-lg shadow-f1red/30">
+              💾 Guardar GP y Actualizar Mundial
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-charts" class="hidden space-y-6">
+      <div class="bg-f1card border border-f1border rounded-xl p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-display font-bold text-lg uppercase tracking-wide text-white">Evolución Mundial de Pilotos</h2>
+            <p class="text-xs text-slate-400">Puntos acumulados tras cada Gran Premio disputado</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="setChartFilter('top5')" id="filter-top5" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-f1red text-white">Top 5</button>
+            <button onclick="setChartFilter('top10')" id="filter-top10" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#181E2E] text-slate-300 hover:text-white">Top 10</button>
+            <button onclick="setChartFilter('all')" id="filter-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#181E2E] text-slate-300 hover:text-white">Todos</button>
+          </div>
+        </div>
+        <div class="h-80 sm:h-96 w-full">
+          <canvas id="driversEvolutionChart"></canvas>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-f1card border border-f1border rounded-xl p-5">
+          <h3 class="font-display font-bold text-base uppercase tracking-wide text-white mb-1">Evolución Constructores</h3>
+          <p class="text-xs text-slate-400 mb-4">Acumulado por escudería a lo largo de la temporada</p>
+          <div class="h-72 w-full">
+            <canvas id="constructorsEvolutionChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-f1card border border-f1border rounded-xl p-5">
+          <h3 class="font-display font-bold text-base uppercase tracking-wide text-white mb-1">Puntos por Gran Premio (Top 5)</h3>
+          <p class="text-xs text-slate-400 mb-4">Rendimiento individual en cada fin de semana (Sprint + Carrera)</p>
+          <div class="h-72 w-full">
+            <canvas id="gpPointsBarChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-league" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-f1card border border-f1border rounded-xl p-5 space-y-4">
+            <h2 class="font-display font-bold text-base uppercase tracking-wide text-white">Sincronización en la Nube</h2>
+            <p class="text-xs text-slate-400">
+              Cualquier persona con el mismo <strong>Código de Liga</strong> verá las clasificaciones y gráficas actualizadas automáticamente.
+            </p>
+            <div>
+              <label class="block text-xs text-slate-400 font-semibold uppercase mb-1">Código de Liga Activo</label>
+              <div class="flex gap-2">
+                <input type="text" id="leagueCodeInput" value="F1-BAJONERO" class="flex-1 bg-[#0B0D13] border border-f1border rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-white uppercase outline-none focus:border-f1red" />
+                <button onclick="changeLeagueCode()" class="px-4 py-2 rounded-xl text-xs font-bold bg-f1red hover:bg-red-700 text-white transition">
+                  Conectar
+                </button>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-f1border flex flex-wrap gap-2">
+              <button onclick="forceCloudPull()" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#181E2E] hover:bg-[#232B42] text-slate-200 border border-f1border transition">
+                🔄 Sincronizar Ahora
+              </button>
+              <button onclick="openShareModal()" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition">
+                🔗 Copiar Enlace Invitación
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-f1card border border-f1border rounded-xl p-5 space-y-4">
+            <h2 class="font-display font-bold text-base uppercase tracking-wide text-white">Copia de Seguridad y Pruebas</h2>
+            <p class="text-xs text-slate-400">Exporta el campeonato en JSON o simula carreras de prueba para ver las gráficas.</p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="exportLeagueJson()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#181E2E] hover:bg-[#232B42] text-white border border-f1border transition">
+                ⬇️ Exportar JSON
+              </button>
+              <label class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-[#181E2E] hover:bg-[#232B42] text-white border border-f1border transition text-center cursor-pointer">
+                ⬆️ Importar JSON
+                <input type="file" accept=".json" onchange="importLeagueJson(event)" class="hidden" />
+              </label>
+              <button onclick="loadDemoSeason()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition">
+                ⚡ Simular 4 Carreras
+              </button>
+              <button onclick="resetChampionship()" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 transition">
+                🗑️ Reiniciar Mundial
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-f1card border border-f1border rounded-xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-f1border flex items-center justify-between">
+            <div>
+              <h2 class="font-display font-bold text-base uppercase tracking-wide text-white">Parrilla Oficial F1 2026 (Editable)</h2>
+              <p class="text-xs text-slate-400">Cambia cualquier nombre por tu Gamertag o el de tu amigo (requiere contraseña)</p>
+            </div>
+            <button onclick="saveRosterChanges()" class="px-4 py-2 rounded-xl text-xs font-bold bg-f1red hover:bg-red-700 text-white transition">
+              Guardar Nombres
+            </button>
+          </div>
+          <div id="rosterEditorList" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-f1card border border-f1border rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-lg uppercase text-white">Invitar a Mundial F1 BajoneRo</h3>
+        <button onclick="closeShareModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Comparte este enlace o el código de liga con tu amigo para que consulte todas las clasificaciones y gráficas en tiempo real:
+      </p>
+      <div class="bg-[#0B0D13] border border-f1border rounded-xl p-3 space-y-2">
+        <div class="text-[11px] text-slate-400 uppercase font-semibold">Código de Liga:</div>
+        <div class="flex items-center justify-between">
+          <span id="modalLeagueCode" class="font-mono font-bold text-base text-f1red">F1-BAJONERO</span>
+          <button onclick="copyTextToClipboard(document.getElementById('modalLeagueCode').textContent, 'Código copiado')" class="px-3 py-1 rounded-lg text-xs bg-[#181E2E] hover:bg-[#232B42] text-white">Copiar</button>
+        </div>
+      </div>
+      <div class="bg-[#0B0D13] border border-f1border rounded-xl p-3 space-y-2">
+        <div class="text-[11px] text-slate-400 uppercase font-semibold">Enlace Directo:</div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="modalShareUrl" readonly class="flex-1 bg-transparent text-xs text-slate-300 outline-none truncate" />
+          <button onclick="copyTextToClipboard(document.getElementById('modalShareUrl').value, 'Enlace copiado')" class="px-3 py-1 rounded-lg text-xs bg-f1red hover:bg-red-700 text-white font-semibold shrink-0">Copiar Link</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-f1card border border-f1border rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-lg uppercase text-white">Configurar API Key de Gemini</h3>
+        <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Si alojas esta web fuera del entorno integrado (por ejemplo en GitHub Pages), pega tu clave gratuita de <strong>Google AI Studio</strong> para que el lector de capturas de pantalla por IA funcione en tu navegador.
+      </p>
+      <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." class="w-full bg-[#0B0D13] border border-f1border focus:border-f1red rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeApiKeyModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#181E2E] text-slate-300">Cancelar</button>
+        <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl text-xs font-bold bg-f1red text-white">Guardar Clave</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PASSWORD = "Bajonas26@";
+    const CLOUD_STORAGE_API = "https://kvdb.io/A9xK7mP2qR8vL4nW6zT1yB/";
+
+    const RACE_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+    const SPRINT_POINTS = [8, 7, 6, 5, 4, 3, 2, 1];
+
+    const TEAMS_2026 = {
+      ferrari: { name: "Scuderia Ferrari", color: "#E80020" },
+      mclaren: { name: "McLaren", color: "#FF8000" },
+      redbull: { name: "Red Bull Racing", color: "#3671C6" },
+      mercedes: { name: "Mercedes-AMG", color: "#27F4D2" },
+      aston: { name: "Aston Martin", color: "#229971" },
+      williams: { name: "Williams", color: "#64C4FF" },
+      alpine: { name: "Alpine", color: "#FF87BC" },
+      rb: { name: "Racing Bulls", color: "#6692FF" },
+      haas: { name: "Haas F1 Team", color: "#B6BABD" },
+      audi: { name: "Audi F1 Team", color: "#F50537" },
+      cadillac: { name: "Cadillac F1", color: "#D4AF37" }
+    };
+
+    const DEFAULT_DRIVERS_2026 = [
+      { id: "lec", name: "Charles Leclerc", code: "LEC", team: "ferrari" },
+      { id: "ham", name: "Lewis Hamilton", code: "HAM", team: "ferrari" },
+      { id: "nor", name: "Lando Norris", code: "NOR", team: "mclaren" },
+      { id: "pia", name: "Oscar Piastri", code: "PIA", team: "mclaren" },
+      { id: "ver", name: "Max Verstappen", code: "VER", team: "redbull" },
+      { id: "had", name: "Isack Hadjar", code: "HAD", team: "redbull" },
+      { id: "rus", name: "George Russell", code: "RUS", team: "mercedes" },
+      { id: "ant", name: "Kimi Antonelli", code: "ANT", team: "mercedes" },
+      { id: "alo", name: "Fernando Alonso", code: "ALO", team: "aston" },
+      { id: "str", name: "Lance Stroll", code: "STR", team: "aston" },
+      { id: "sai", name: "Carlos Sainz", code: "SAI", team: "williams" },
+      { id: "alb", name: "Alexander Albon", code: "ALB", team: "williams" },
+      { id: "gas", name: "Pierre Gasly", code: "GAS", team: "alpine" },
+      { id: "col", name: "Franco Colapinto", code: "COL", team: "alpine" },
+      { id: "law", name: "Liam Lawson", code: "LAW", team: "rb" },
+      { id: "lin", name: "Arvid Lindblad", code: "LIN", team: "rb" },
+      { id: "bea", name: "Oliver Bearman", code: "BEA", team: "haas" },
+      { id: "oco", name: "Esteban Ocon", code: "OCO", team: "haas" },
+      { id: "hul", name: "Nico Hülkenberg", code: "HUL", team: "audi" },
+      { id: "bor", name: "Gabriel Bortoleto", code: "BOR", team: "audi" },
+      { id: "per", name: "Sergio Pérez", code: "PER", team: "cadillac" },
+      { id: "bot", name: "Valtteri Bottas", code: "BOT", team: "cadillac" }
+    ];
+
+    const CALENDAR_2026 = [
+      { round: 1, id: "aus", name: "GP de Australia (Melbourne)", sprint: false },
+      { round: 2, id: "chn", name: "GP de China (Shanghái)", sprint: true },
+      { round: 3, id: "jpn", name: "GP de Japón (Suzuka)", sprint: false },
+      { round: 4, id: "bhr", name: "GP de Baréin (Sakhir)", sprint: false },
+      { round: 5, id: "sau", name: "GP de Arabia Saudí (Yeda)", sprint: false },
+      { round: 6, id: "mia", name: "GP de Miami", sprint: true },
+      { round: 7, id: "can", name: "GP de Canadá (Montreal)", sprint: true },
+      { round: 8, id: "mon", name: "GP de Mónaco", sprint: false },
+      { round: 9, id: "esp", name: "GP de España (Barcelona)", sprint: false },
+      { round: 10, id: "aut", name: "GP de Austria (Spielberg)", sprint: false },
+      { round: 11, id: "gbr", name: "GP de Gran Bretaña (Silverstone)", sprint: true },
+      { round: 12, id: "bel", name: "GP de Bélgica (Spa-Francorchamps)", sprint: false },
+      { round: 13, id: "hun", name: "GP de Hungría (Hungaroring)", sprint: false },
+      { round: 14, id: "ned", name: "GP de Países Bajos (Zandvoort)", sprint: true },
+      { round: 15, id: "ita", name: "GP de Italia (Monza)", sprint: false },
+      { round: 16, id: "mad", name: "GP de Madrid (Madring)", sprint: false },
+      { round: 17, id: "aze", name: "GP de Azerbaiyán (Bakú)", sprint: false },
+      { round: 18, id: "sin", name: "GP de Singapur (Marina Bay)", sprint: true },
+      { round: 19, id: "usa", name: "GP de Estados Unidos (Austin)", sprint: false },
+      { round: 20, id: "mex", name: "GP de México (Hermanos Rodríguez)", sprint: false },
+      { round: 21, id: "bra", name: "GP de Brasil (Interlagos)", sprint: false },
+      { round: 22, id: "lvg", name: "GP de Las Vegas", sprint: false },
+      { round: 23, id: "qat", name: "GP de Catar (Lusail)", sprint: false },
+      { round: 24, id: "abu", name: "GP de Abu Dabi (Yas Marina)", sprint: false }
+    ];
+
+    let isUnlocked = sessionStorage.getItem("bajonero_unlocked") === "true";
+    let leagueCode = "F1-BAJONERO";
+    let state = {
+      drivers: JSON.parse(JSON.stringify(DEFAULT_DRIVERS_2026)),
+      races: {},
+      updatedAt: 0
+    };
+
+    let currentDraft = {
+      sprintQuali: [],
+      sprintRace: [],
+      quali: [],
+      race: []
+    };
+
+    let chartFilter = "top5";
+    let charts = { drivers: null, constructors: null, gpBar: null };
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const hashMatch = window.location.hash.match(/liga=([A-Za-z0-9-_]+)/i);
+      if (hashMatch && hashMatch[1]) {
+        leagueCode = hashMatch[1].toUpperCase();
+      } else {
+        const savedCode = localStorage.getItem("bajonero_league_code");
+        if (savedCode) leagueCode = savedCode;
+      }
+
+      document.getElementById("leagueCodeInput").value = leagueCode;
+      document.getElementById("syncText").textContent = `LIGA: ${leagueCode}`;
+
+      loadLocalState();
+      populateGpSelector();
+      updateLockUI();
+      renderAll();
+
+      pullFromCloud(true);
+      setInterval(() => pullFromCloud(true), 15000);
+    });
+
+    function getStorageKey() {
+      return `bajonero_f1_26_${leagueCode}`;
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(getStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.drivers)) {
+            state = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn("Local load error", e);
+      }
+    }
+
+    function saveLocalState() {
+      state.updatedAt = Date.now();
+      localStorage.setItem(getStorageKey(), JSON.stringify(state));
+      pushToCloud();
+    }
+
+    async function pullFromCloud(silent = false) {
+      try {
+        const res = await fetch(`${CLOUD_STORAGE_API}${encodeURIComponent(getStorageKey())}`, {
+          method: "GET",
+          cache: "no-store"
+        });
+        if (!res.ok) return;
+        const text = await res.text();
+        if (!text) return;
+        const remote = JSON.parse(text);
+        if (remote && remote.updatedAt && remote.updatedAt > (state.updatedAt || 0)) {
+          state = remote;
+          localStorage.setItem(getStorageKey(), JSON.stringify(state));
+          renderAll();
+          if (!silent) showToast("☁️ Datos sincronizados desde la nube");
+        } else if (!silent) {
+          showToast("✅ Ya tienes la última versión");
+        }
+      } catch (e) {
+        if (!silent) showToast("⚠️ Sin conexión con la nube, usando copia local");
+      }
+    }
+
+    async function pushToCloud() {
+      try {
+        await fetch(`${CLOUD_STORAGE_API}${encodeURIComponent(getStorageKey())}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+      } catch (e) {
+        console.warn("Cloud push deferred", e);
+      }
+    }
+
+    function forceCloudPull() {
+      pullFromCloud(false);
+    }
+
+    function changeLeagueCode() {
+      const val = document.getElementById("leagueCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9-_]/g, "");
+      if (!val) return showToast("⚠️ Introduce un código válido");
+      leagueCode = val;
+      localStorage.setItem("bajonero_league_code", leagueCode);
+      window.location.hash = `liga=${leagueCode}`;
+      document.getElementById("syncText").textContent = `LIGA: ${leagueCode}`;
+      state = { drivers: JSON.parse(JSON.stringify(DEFAULT_DRIVERS_2026)), races: {}, updatedAt: 0 };
+      loadLocalState();
+      renderAll();
+      pullFromCloud(false);
+    }
+
+    function updateLockUI() {
+      const btn = document.getElementById("lockStatusBtn");
+      const icon = document.getElementById("lockIcon");
+      const label = document.getElementById("lockLabel");
+      const mini = document.getElementById("tabLockMini");
+      const gate = document.getElementById("passwordGateCard");
+      const workspace = document.getElementById("uploadWorkspace");
+
+      if (isUnlocked) {
+        btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25";
+        icon.textContent = "🔓";
+        label.textContent = "Admin Desbloqueado";
+        mini.textContent = "🔓";
+        gate.classList.add("hidden");
+        workspace.classList.remove("hidden");
+      } else {
+        btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20";
+        icon.textContent = "🔒";
+        label.textContent = "Modo Lectura";
+        mini.textContent = "🔒";
+        gate.classList.remove("hidden");
+        workspace.classList.add("hidden");
+      }
+    }
+
+    function handleLockButtonClick() {
+      if (isUnlocked) {
+        isUnlocked = false;
+        sessionStorage.removeItem("bajonero_unlocked");
+        updateLockUI();
+        showToast("🔒 Sesión bloqueada en modo solo lectura");
+      } else {
+        switchTab("upload");
+        setTimeout(() => document.getElementById("adminPasswordInput").focus(), 100);
+      }
+    }
+
+    function submitPassword(e) {
+      e.preventDefault();
+      const input = document.getElementById("adminPasswordInput").value;
+      const err = document.getElementById("passwordErrorMsg");
+      if (input === ADMIN_PASSWORD) {
+        isUnlocked = true;
+        sessionStorage.setItem("bajonero_unlocked", "true");
+        document.getElementById("adminPasswordInput").value = "";
+        err.classList.add("hidden");
+        updateLockUI();
+        onGpChange();
+        showToast("🔓 Acceso concedido • Puedes subir resultados");
+      } else {
+        err.classList.remove("hidden");
+      }
+    }
+
+    function requireUnlock() {
+      if (isUnlocked) return true;
+      switchTab("upload");
+      showToast("🔐 Introduce la clave Bajonas26@ para realizar cambios");
+      setTimeout(() => document.getElementById("adminPasswordInput").focus(), 100);
+      return false;
+    }
+
+    function switchTab(tabName) {
+      ["standings", "upload", "charts", "league"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add("hidden");
+        document.getElementById(`tab-${t}`).classList.remove("active");
+      });
+      document.getElementById(`view-${tabName}`).classList.remove("hidden");
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+
+      if (tabName === "upload") {
+        updateLockUI();
+        if (isUnlocked) onGpChange();
+      } else if (tabName === "charts") {
+        renderCharts();
+      } else if (tabName === "league") {
+        renderRosterEditor();
+      }
+    }
+
+    function computeStandings() {
+      const driverStats = {};
+      state.drivers.forEach(d => {
+        driverStats[d.id] = {
+          ...d,
+          points: 0,
+          wins: 0,
+          podiums: 0,
+          history: []
+        };
+      });
+
+      const teamStats = {};
+      Object.entries(TEAMS_2026).forEach(([tid, t]) => {
+        teamStats[tid] = {
+          id: tid,
+          name: t.name,
+          color: t.color,
+          points: 0,
+          wins: 0,
+          history: []
+        };
+      });
+
+      const completedGps = CALENDAR_2026.filter(gp => {
+        const r = state.races[gp.id];
+        return r && ((r.race && r.race.length > 0) || (r.sprintRace && r.sprintRace.length > 0));
+      });
+
+      completedGps.forEach(gp => {
+        const r = state.races[gp.id];
+        const gpDriverPts = {};
+        const gpTeamPts = {};
+
+        if (gp.sprint && Array.isArray(r.sprintRace)) {
+          r.sprintRace.forEach((driverId, idx) => {
+            const pts = SPRINT_POINTS[idx] || 0;
+            if (driverStats[driverId]) {
+              driverStats[driverId].points += pts;
+              gpDriverPts[driverId] = (gpDriverPts[driverId] || 0) + pts;
+              const tid = driverStats[driverId].team;
+              if (teamStats[tid]) {
+                teamStats[tid].points += pts;
+                gpTeamPts[tid] = (gpTeamPts[tid] || 0) + pts;
+              }
+            }
+          });
+        }
+
+        if (Array.isArray(r.race)) {
+          r.race.forEach((driverId, idx) => {
+            const pts = RACE_POINTS[idx] || 0;
+            if (driverStats[driverId]) {
+              driverStats[driverId].points += pts;
+              gpDriverPts[driverId] = (gpDriverPts[driverId] || 0) + pts;
+              if (idx === 0) driverStats[driverId].wins += 1;
+              if (idx < 3) driverStats[driverId].podiums += 1;
+
+              const tid = driverStats[driverId].team;
+              if (teamStats[tid]) {
+                teamStats[tid].points += pts;
+                gpTeamPts[tid] = (gpTeamPts[tid] || 0) + pts;
+                if (idx === 0) teamStats[tid].wins += 1;
+              }
+            }
+          });
+        }
+
+        Object.values(driverStats).forEach(ds => {
+          ds.history.push({
+            gpName: gp.name.replace("GP de ", ""),
+            gpPts: gpDriverPts[ds.id] || 0,
+            total: ds.points
+          });
+        });
+
+        Object.values(teamStats).forEach(ts => {
+          ts.history.push({
+            gpName: gp.name.replace("GP de ", ""),
+            gpPts: gpTeamPts[ts.id] || 0,
+            total: ts.points
+          });
+        });
+      });
+
+      const sortedDrivers = Object.values(driverStats).sort((a, b) =>
+        b.points - a.points || b.wins - a.wins || b.podiums - a.podiums
+      );
+
+      const sortedTeams = Object.values(teamStats).sort((a, b) =>
+        b.points - a.points || b.wins - a.wins
+      );
+
+      return { sortedDrivers, sortedTeams, completedGps };
+    }
+
+    function renderAll() {
+      const { sortedDrivers, sortedTeams, completedGps } = computeStandings();
+
+      const leaderD = sortedDrivers[0];
+      const secondD = sortedDrivers[1];
+      const leaderT = sortedTeams[0];
+
+      document.getElementById("kpiLeaderDriver").textContent = leaderD && leaderD.points > 0 ? leaderD.name : "Sin disputar";
+      document.getElementById("kpiLeaderDriverPts").textContent = `${leaderD ? leaderD.points : 0} pts`;
+
+      document.getElementById("kpiLeaderTeam").textContent = leaderT && leaderT.points > 0 ? leaderT.name : "Sin disputar";
+      document.getElementById("kpiLeaderTeamPts").textContent = `${leaderT ? leaderT.points : 0} pts`;
+
+      document.getElementById("kpiRacesCount").textContent = `${completedGps.length} / ${CALENDAR_2026.length}`;
+      const nextGp = CALENDAR_2026.find(g => !state.races[g.id] || !state.races[g.id].race?.length);
+      document.getElementById("kpiNextRace").textContent = nextGp ? `Siguiente: ${nextGp.name.replace("GP de ", "")}` : "¡Temporada completada!";
+
+      const gap = leaderD && secondD ? leaderD.points - secondD.points : 0;
+      document.getElementById("kpiGap").textContent = `${gap} pts`;
+      document.getElementById("kpiSecondDriver").textContent = secondD && secondD.points > 0 ? `2º ${secondD.name} (${secondD.points})` : "Empate a 0 pts";
+
+      const dBody = document.getElementById("driversStandingsBody");
+      const maxPts = leaderD ? leaderD.points : 0;
+      dBody.innerHTML = sortedDrivers.map((d, idx) => {
+        const team = TEAMS_2026[d.team] || { name: d.team, color: "#64748B" };
+        const diff = idx === 0 ? "—" : `-${maxPts - d.points}`;
+        const posBadge = idx === 0 ? "bg-amber-400 text-black font-bold" :
+                         idx === 1 ? "bg-slate-300 text-black font-bold" :
+                         idx === 2 ? "bg-amber-700 text-white font-bold" : "text-slate-400 font-semibold";
+        return `
+          <tr class="hover:bg-[#191F2E] transition">
+            <td class="py-2.5 px-4">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-md text-xs ${posBadge}">${idx + 1}</span>
+            </td>
+            <td class="py-2.5 px-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-1 h-5 rounded-full shrink-0" style="background:${team.color}"></span>
+                <div>
+                  <div class="font-semibold text-white leading-tight">${d.name}</div>
+                  <div class="text-[11px] text-slate-400 sm:hidden">${team.name}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-4 hidden sm:table-cell text-xs text-slate-300">${team.name}</td>
+            <td class="py-2.5 px-3 text-center text-xs text-slate-300">${d.wins}</td>
+            <td class="py-2.5 px-3 text-center text-xs text-slate-300">${d.podiums}</td>
+            <td class="py-2.5 px-3 text-right hidden sm:table-cell text-xs text-slate-400">${diff}</td>
+            <td class="py-2.5 px-4 text-right font-display font-bold text-base text-white">${d.points}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const cBody = document.getElementById("constructorsStandingsBody");
+      cBody.innerHTML = sortedTeams.map((t, idx) => `
+        <tr class="hover:bg-[#191F2E] transition">
+          <td class="py-2.5 px-4 text-xs font-bold text-slate-400">${idx + 1}</td>
+          <td class="py-2.5 px-4">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${t.color}"></span>
+              <span class="font-semibold text-white text-xs sm:text-sm">${t.name}</span>
+            </div>
+          </td>
+          <td class="py-2.5 px-3 text-center text-xs text-slate-300">${t.wins}</td>
+          <td class="py-2.5 px-4 text-right font-display font-bold text-sm text-white">${t.points}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("historyBadge").textContent = `${completedGps.length} GPs`;
+      const listEl = document.getElementById("completedRacesList");
+      if (completedGps.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Aún no hay resultados registrados. Ve a <strong>Subir GP (IA)</strong> para añadir la primera carrera.</p>`;
+      } else {
+        listEl.innerHTML = completedGps.slice().reverse().map(gp => {
+          const r = state.races[gp.id];
+          const winnerId = r.race?.[0];
+          const winner = state.drivers.find(d => d.id === winnerId);
+          return `
+            <div class="bg-[#0F131D] border border-f1border rounded-xl p-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-f1red/20 text-f1red">R${gp.round}</span>
+                  <span class="text-xs font-bold text-white">${gp.name}</span>
+                  ${gp.sprint ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">SPRINT</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-400 mt-1">
+                  🏆 Ganador: <strong class="text-slate-200">${winner ? winner.name : "—"}</strong>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="editGpFromHistory('${gp.id}')" class="px-2.5 py-1.5 rounded-lg text-xs bg-[#181E2E] hover:bg-[#242D44] text-slate-200 border border-f1border" title="Editar GP">✏️</button>
+                <button onclick="deleteGpResult('${gp.id}')" class="px-2.5 py-1.5 rounded-lg text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20" title="Borrar GP">🗑️</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function populateGpSelector() {
+      const sel = document.getElementById("gpSelector");
+      sel.innerHTML = CALENDAR_2026.map(gp => {
+        const done = state.races[gp.id]?.race?.length > 0 ? "✅ " : "";
+        const sprintTag = gp.sprint ? " [SPRINT]" : "";
+        return `<option value="${gp.id}">${done}R${gp.round} • ${gp.name}${sprintTag}</option>`;
+      }).join("");
+    }
+
+    function onGpChange() {
+      const gpId = document.getElementById("gpSelector").value;
+      const gp = CALENDAR_2026.find(g => g.id === gpId) || CALENDAR_2026[0];
+
+      const badge = document.getElementById("sprintIndicator");
+      if (gp.sprint) {
+        badge.className = "px-3.5 py-2 rounded-xl text-xs font-semibold border bg-amber-500/15 text-amber-300 border-amber-500/30";
+        badge.textContent = "⚡ Fin de Semana SPRINT (4 sesiones)";
+      } else {
+        badge.className = "px-3.5 py-2 rounded-xl text-xs font-semibold border bg-sky-500/15 text-sky-300 border-sky-500/30";
+        badge.textContent = "🏁 Fin de Semana Clásico (2 sesiones)";
+      }
+
+      const existing = state.races[gp.id] || {};
+      currentDraft = {
+        sprintQuali: [...(existing.sprintQuali || [])],
+        sprintRace: [...(existing.sprintRace || [])],
+        quali: [...(existing.quali || [])],
+        race: [...(existing.race || [])]
+      };
+
+      renderSessionCards(gp.sprint);
+    }
+
+    function renderSessionCards(isSprint) {
+      const sessions = isSprint
+        ? [
+            { key: "sprintQuali", title: "1. Clasificación al Sprint", subtitle: "Sube captura de parrilla Sprint", points: null },
+            { key: "sprintRace", title: "2. Carrera Sprint", subtitle: "Puntúan los 8 primeros (8 a 1 pt)", points: SPRINT_POINTS },
+            { key: "quali", title: "3. Clasificación Principal", subtitle: "Sube captura de Qualy del sábado", points: null },
+            { key: "race", title: "4. Carrera Principal (GP)", subtitle: "Puntúan los 10 primeros (25 a 1 pt)", points: RACE_POINTS }
+          ]
+        : [
+            { key: "quali", title: "1. Clasificación (Qualy)", subtitle: "Sube captura de resultados de Qualy", points: null },
+            { key: "race", title: "2. Carrera Principal (GP)", subtitle: "Puntúan los 10 primeros (25 a 1 pt)", points: RACE_POINTS }
+          ];
+
+      const grid = document.getElementById("sessionsGrid");
+      grid.innerHTML = sessions.map(s => `
+        <div class="bg-f1card border border-f1border rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-base uppercase text-white">${s.title}</h3>
+                <p class="text-xs text-slate-400 mt-0.5">${s.subtitle}</p>
+              </div>
+              <button onclick="fillDefaultOrder('${s.key}')" class="text-[11px] px-2.5 py-1 rounded-lg bg-[#181E2E] hover:bg-[#232B42] text-slate-300 border border-f1border">
+                + Parrilla Base
+              </button>
+            </div>
+
+            <label class="mt-3 flex flex-col items-center justify-center border-2 border-dashed border-f1border hover:border-f1red rounded-xl p-4 cursor-pointer bg-[#0B0D13]/70 transition group">
+              <span class="text-2xl group-hover:scale-110 transition">📷</span>
+              <span class="text-xs font-semibold text-white mt-1.5">Subir captura de resultados (IA OCR)</span>
+              <span class="text-[11px] text-slate-400">PNG, JPG o WEBP desde F1 26 PC</span>
+              <input type="file" accept="image/*" onchange="handleScreenshotUpload(event, '${s.key}')" class="hidden" />
+            </label>
+            <div id="status-${s.key}" class="hidden mt-2 text-xs text-amber-300 font-medium flex items-center gap-2">
+              <span class="animate-spin">⏳</span> Analizando captura con IA...
+            </div>
+          </div>
+
+          <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1" id="list-${s.key}">
+            ${renderSessionOrderList(s.key, s.points)}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderSessionOrderList(sessionKey, pointsArray) {
+      const list = currentDraft[sessionKey] || [];
+      if (list.length === 0) {
+        return `<div class="text-xs text-slate-500 text-center py-5 border border-f1border/50 rounded-xl">Sin posiciones cargadas aún. Sube una foto o pulsa "+ Parrilla Base".</div>`;
+      }
+
+      return list.map((driverId, idx) => {
+        const pts = pointsArray && pointsArray[idx] ? `+${pointsArray[idx]} pts` : "";
+        const optionsHtml = state.drivers.map(d =>
+          `<option value="${d.id}" ${d.id === driverId ? "selected" : ""}>${d.name} (${TEAMS_2026[d.team]?.name || d.team})</option>`
+        ).join("");
+
+        return `
+          <div class="flex items-center gap-2 bg-[#0F131D] border border-f1border rounded-lg px-2.5 py-1.5">
+            <span class="w-6 text-xs font-display font-bold text-slate-400">P${idx + 1}</span>
+            <select onchange="updateSessionDriver('${sessionKey}', ${idx}, this.value)" class="flex-1 bg-transparent text-xs font-medium text-white outline-none">
+              ${optionsHtml}
+            </select>
+            ${pts ? `<span class="text-[11px] font-bold text-emerald-400 px-1.5">${pts}</span>` : ""}
+            <div class="flex items-center gap-1">
+              <button onclick="moveSessionRow('${sessionKey}', ${idx}, -1)" class="text-slate-400 hover:text-white text-xs px-1" title="Subir">▲</button>
+              <button onclick="moveSessionRow('${sessionKey}', ${idx}, 1)" class="text-slate-400 hover:text-white text-xs px-1" title="Bajar">▼</button>
+              <button onclick="removeSessionRow('${sessionKey}', ${idx})" class="text-red-400 hover:text-red-300 text-xs px-1" title="Quitar">✕</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function fillDefaultOrder(sessionKey) {
+      currentDraft[sessionKey] = state.drivers.map(d => d.id);
+      const gp = CALENDAR_2026.find(g => g.id === document.getElementById("gpSelector").value);
+      renderSessionCards(gp.sprint);
+    }
+
+    function updateSessionDriver(sessionKey, index, newDriverId) {
+      currentDraft[sessionKey][index] = newDriverId;
+    }
+
+    function moveSessionRow(sessionKey, index, dir) {
+      const arr = currentDraft[sessionKey];
+      const target = index + dir;
+      if (target < 0 || target >= arr.length) return;
+      [arr[index], arr[target]] = [arr[target], arr[index]];
+      const gp = CALENDAR_2026.find(g => g.id === document.getElementById("gpSelector").value);
+      renderSessionCards(gp.sprint);
+    }
+
+    function removeSessionRow(sessionKey, index) {
+      currentDraft[sessionKey].splice(index, 1);
+      const gp = CALENDAR_2026.find(g => g.id === document.getElementById("gpSelector").value);
+      renderSessionCards(gp.sprint);
+    }
+
+    function clearCurrentGpDraft() {
+      currentDraft = { sprintQuali: [], sprintRace: [], quali: [], race: [] };
+      const gp = CALENDAR_2026.find(g => g.id === document.getElementById("gpSelector").value);
+      renderSessionCards(gp.sprint);
+      showToast("🧹 Sesiones limpiadas");
+    }
+
+    async function handleScreenshotUpload(event, sessionKey) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById(`status-${sessionKey}`);
+      statusEl.classList.remove("hidden");
+
+      try {
+        const base64Data = await fileToBase64(file);
+        const rosterContext = state.drivers.map(d => `${d.id}: ${d.name} (${d.code})`).join(", ");
+
+        const prompt = `Analiza esta captura de pantalla de resultados del videojuego F1 26.
+Extrae la lista ordenada de pilotos desde la posición 1 hasta el último que aparezca en la imagen.
+Empareja cada piloto con su ID exacto de esta lista de la liga: [${rosterContext}].
+Devuelve ÚNICAMENTE un JSON válido con este formato exacto, sin texto adicional ni markdown:
+{"order": ["id1", "id2", "id3"]}`;
+
+        const apiKey = localStorage.getItem("bajonero_gemini_api_key") || "";
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: file.type || "image/png", data: base64Data } }
+              ]
+            }]
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error("API Key requerida o límite alcanzado");
+        }
+
+        const data = await response.json();
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error("No se pudo interpretar la respuesta");
+
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (Array.isArray(parsed.order) && parsed.order.length > 0) {
+          const validIds = parsed.order.filter(id => state.drivers.some(d => d.id === id));
+          const missingIds = state.drivers.map(d => d.id).filter(id => !validIds.includes(id));
+          currentDraft[sessionKey] = [...validIds, ...missingIds];
+          const gp = CALENDAR_2026.find(g => g.id === document.getElementById("gpSelector").value);
+          renderSessionCards(gp.sprint);
+          showToast(`✅ IA detectó ${validIds.length} pilotos correctamente`);
+        } else {
+          throw new Error("Orden vacío");
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("⚠️ Configura tu API Key IA o rellena el orden manualmente");
+      } finally {
+        statusEl.classList.add("hidden");
+        event.target.value = "";
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function saveGrandPrixResults() {
+      if (!requireUnlock()) return;
+      const gpId = document.getElementById("gpSelector").value;
+      const gp = CALENDAR_2026.find(g => g.id === gpId);
+
+      if ((!currentDraft.race || currentDraft.race.length === 0) && (!currentDraft.sprintRace || currentDraft.sprintRace.length === 0)) {
+        return showToast("⚠️ Añade al menos los resultados de la Carrera antes de guardar");
+      }
+
+      state.races[gpId] = {
+        sprintQuali: [...currentDraft.sprintQuali],
+        sprintRace: [...currentDraft.sprintRace],
+        quali: [...currentDraft.quali],
+        race: [...currentDraft.race],
+        updatedAt: Date.now()
+      };
+
+      saveLocalState();
+      populateGpSelector();
+      document.getElementById("gpSelector").value = gpId;
+      renderAll();
+      showToast(`🏆 ${gp.name} guardado y sincronizado`);
+      switchTab("standings");
+    }
+
+    function editGpFromHistory(gpId) {
+      if (!requireUnlock()) return;
+      switchTab("upload");
+      document.getElementById("gpSelector").value = gpId;
+      onGpChange();
+    }
+
+    function deleteGpResult(gpId) {
+      if (!requireUnlock()) return;
+      if (!confirm("¿Seguro que quieres borrar los resultados de este Gran Premio?")) return;
+      delete state.races[gpId];
+      saveLocalState();
+      populateGpSelector();
+      renderAll();
+      showToast("🗑️ Gran Premio eliminado");
+    }
+
+    function setChartFilter(filter) {
+      chartFilter = filter;
+      ["top5", "top10", "all"].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        btn.className = f === filter
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-f1red text-white"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#181E2E] text-slate-300 hover:text-white";
+      });
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const { sortedDrivers, sortedTeams, completedGps } = computeStandings();
+      const labels = completedGps.length > 0
+        ? completedGps.map(g => g.name.replace("GP de ", ""))
+        : ["Inicio"];
+
+      const sliceCount = chartFilter === "top5" ? 5 : chartFilter === "top10" ? 10 : sortedDrivers.length;
+      const filteredDrivers = sortedDrivers.slice(0, sliceCount);
+
+      if (charts.drivers) charts.drivers.destroy();
+      charts.drivers = new Chart(document.getElementById("driversEvolutionChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: filteredDrivers.map((d, i) => {
+            const color = TEAMS_2026[d.team]?.color || "#FFFFFF";
+            return {
+              label: d.name,
+              data: d.history.length > 0 ? d.history.map(h => h.total) : [0],
+              borderColor: color,
+              backgroundColor: color,
+              borderWidth: 2.5,
+              borderDash: i % 2 === 1 ? [5, 3] : [],
+              tension: 0.25,
+              pointRadius: 4
+            };
+          })
+        },
+        options: getBaseChartOptions()
+      });
+
+      if (charts.constructors) charts.constructors.destroy();
+      charts.constructors = new Chart(document.getElementById("constructorsEvolutionChart"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: sortedTeams.slice(0, 8).map(t => ({
+            label: t.name,
+            data: t.history.length > 0 ? t.history.map(h => h.total) : [0],
+            borderColor: t.color,
+            backgroundColor: t.color,
+            borderWidth: 2.5,
+            tension: 0.25,
+            pointRadius: 3.5
+          }))
+        },
+        options: getBaseChartOptions()
+      });
+
+      if (charts.gpBar) charts.gpBar.destroy();
+      charts.gpBar = new Chart(document.getElementById("gpPointsBarChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: sortedDrivers.slice(0, 5).map(d => {
+            const color = TEAMS_2026[d.team]?.color || "#E10600";
+            return {
+              label: d.name,
+              data: d.history.length > 0 ? d.history.map(h => h.gpPts) : [0],
+              backgroundColor: color,
+              borderRadius: 4
+            };
+          })
+        },
+        options: getBaseChartOptions()
+      });
+    }
+
+    function getBaseChartOptions() {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: "#CBD5E1", font: { size: 11, family: "Inter" } }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#94A3B8", font: { size: 11 } },
+            grid: { color: "rgba(35, 41, 58, 0.5)" }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: "#94A3B8", font: { size: 11 } },
+            grid: { color: "rgba(35, 41, 58, 0.5)" }
+          }
+        }
+      };
+    }
+
+    function renderRosterEditor() {
+      const container = document.getElementById("rosterEditorList");
+      container.innerHTML = state.drivers.map((d, idx) => {
+        const team = TEAMS_2026[d.team] || { name: d.team, color: "#64748B" };
+        return `
+          <div class="bg-[#0F131D] border border-f1border rounded-xl p-3 flex items-center gap-2.5">
+            <span class="w-1.5 h-8 rounded-full shrink-0" style="background:${team.color}"></span>
+            <div class="flex-1 min-w-0">
+              <div class="text-[10px] uppercase font-semibold text-slate-400">${team.name}</div>
+              <input type="text" data-driver-idx="${idx}" value="${d.name}" class="roster-name-input w-full bg-transparent text-sm font-semibold text-white border-b border-transparent focus:border-f1red outline-none py-0.5" />
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function saveRosterChanges() {
+      if (!requireUnlock()) return;
+      const inputs = document.querySelectorAll(".roster-name-input");
+      inputs.forEach(inp => {
+        const idx = parseInt(inp.getAttribute("data-driver-idx"), 10);
+        const newName = inp.value.trim();
+        if (newName && state.drivers[idx]) {
+          state.drivers[idx].name = newName;
+        }
+      });
+      saveLocalState();
+      renderAll();
+      showToast("✅ Nombres de pilotos actualizados");
+    }
+
+    function exportLeagueJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Mundial_F1_BajoneRo_${leagueCode}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("⬇️ Copia JSON descargada");
+    }
+
+    function importLeagueJson(event) {
+      if (!requireUnlock()) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.drivers) && parsed.races) {
+            state = parsed;
+            saveLocalState();
+            populateGpSelector();
+            renderAll();
+            showToast("✅ Campeonato importado correctamente");
+          } else {
+            showToast("⚠️ Archivo JSON no válido");
+          }
+        } catch (e) {
+          showToast("⚠️ Error al leer el JSON");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function loadDemoSeason() {
+      if (!requireUnlock()) return;
+      const ids = state.drivers.map(d => d.id);
+      CALENDAR_2026.slice(0, 4).forEach((gp, idx) => {
+        const shuffled = [...ids].sort(() => Math.random() - 0.5);
+        state.races[gp.id] = {
+          sprintQuali: gp.sprint ? [...shuffled] : [],
+          sprintRace: gp.sprint ? [...shuffled].sort(() => Math.random() - 0.5) : [],
+          quali: [...shuffled],
+          race: [...shuffled].sort(() => Math.random() - 0.5),
+          updatedAt: Date.now() + idx
+        };
+      });
+      saveLocalState();
+      populateGpSelector();
+      renderAll();
+      showToast("⚡ 4 Grandes Premios simulados");
+      switchTab("standings");
+    }
+
+    function resetChampionship() {
+      if (!requireUnlock()) return;
+      if (!confirm("¿Seguro que quieres borrar todos los resultados del Mundial F1 BajoneRo?")) return;
+      state.races = {};
+      saveLocalState();
+      populateGpSelector();
+      renderAll();
+      showToast("🗑️ Campeonato reiniciado a 0");
+    }
+
+    function openShareModal() {
+      document.getElementById("modalLeagueCode").textContent = leagueCode;
+      const baseUrl = window.location.href.split("#")[0];
+      document.getElementById("modalShareUrl").value = `${baseUrl}#liga=${leagueCode}`;
+      document.getElementById("shareModal").classList.remove("hidden");
+    }
+
+    function closeShareModal() {
+      document.getElementById("shareModal").classList.add("hidden");
+    }
+
+    function openApiKeyModal() {
+      document.getElementById("geminiApiKeyInput").value = localStorage.getItem("bajonero_gemini_api_key") || "";
+      document.getElementById("apiKeyModal").classList.remove("hidden");
+    }
+
+    function closeApiKeyModal() {
+      document.getElementById("apiKeyModal").classList.add("hidden");
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById("geminiApiKeyInput").value.trim();
+      localStorage.setItem("bajonero_gemini_api_key", key);
+      closeApiKeyModal();
+      showToast("🔑 API Key de Gemini guardada");
+    }
+
+    function copyTextToClipboard(text, msg) {
+      navigator.clipboard.writeText(text).then(() => showToast(`📋 ${msg}`));
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      toast.classList.remove("translate-y-24", "opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("translate-y-24", "opacity-0");
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
